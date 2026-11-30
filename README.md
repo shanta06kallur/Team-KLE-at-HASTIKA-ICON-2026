@@ -1,56 +1,89 @@
-# HASTIKA @ ICON-2026 — Notebook Project
+# Team-KLEIT at HASTIKA@ICON-2026
 
-Hate speech detection (Task A, binary) and target category classification
-(Task B, 6 classes) for Kannada-English code-mixed YouTube comments.
-Ranking metric: **Macro-F1** (Accuracy reported alongside).
+Code and configuration for the shared-task paper
+**"Team-KLEIT at HASTIKA@ICON-2026: Class-Weighted MuRIL for Hate Speech and Target Category Classification in Kannada-English Code-Mixed Text"**
+(Shanta Kallur, Basavaraj S. Anami, Puneeth Thotad).
 
-## Structure
+The repository compares a class-balanced TF-IDF baseline with MuRIL-Base and MuRIL-Large fine-tuned with a
+class-weighted, label-smoothed cross-entropy loss, on both HASTIKA sub-tasks:
+
+- **Task A**: binary classification (*Hate* / *Non-Hate*).
+- **Task B**: six-way target category of hate comments (*Gender*, *Political*, *Religion*, *Geo-political*, *Violence*, *Others*).
+
+## Layout
+
+| Notebook | Purpose |
+|---|---|
+| `notebooks/02_baseline_taskA.ipynb` | TF-IDF (word 1–2-grams + `char_wb`) with LR / linear SVM, Task A |
+| `notebooks/03_baseline_taskB.ipynb` | Same baseline, Task B |
+| `notebooks/04_transformer_taskA.ipynb` | MuRIL-Base fine-tuning, Task A |
+| `notebooks/04_transformer_taskA-large.ipynb` | MuRIL-Large fine-tuning, Task A |
+| `notebooks/05_transformer_taskB.ipynb` | MuRIL-Base fine-tuning, Task B |
+| `notebooks/05_transformer_taskB-large.ipynb` | MuRIL-Large fine-tuning, Task B |
+
+## Data
+
+The HASTIKA data belongs to the shared-task organizers and is **not** included. Obtain it from the task
+organizers (dataset: Kavatagi and Rachh, 2025, cited below) and place the files in `data/`:
+
 ```
-hastika_notebooks/
-├── data/                         real released files (train / validation with gold / test without gold)
-├── notebooks/
-│   ├── 01_data_exploration.ipynb  class balance, lengths, script mix, leakage check      (CPU)
-│   ├── 02_baseline_taskA.ipynb    TF-IDF + SVM/LogReg search -> test submission zip     (CPU)
-│   ├── 03_baseline_taskB.ipynb    same, for the 6-class task                            (CPU)
-│   ├── 04_transformer_taskA.ipynb MuRIL / IndicBERT / XLM-R fine-tuning                  (GPU)
-│   ├── 05_transformer_taskB.ipynb same, for the 6-class task                            (GPU)
-│   └── 06_evaluation.ipynb        official-format scorer + leaderboard of all your runs (CPU)
-├── submissions/                  outputs (created by the notebooks)
-├── FORMAT.md, LICENSE_NOTE.md    official files from the released repo
-└── requirements.txt
+data/binary_train.csv                 data/multiclass_train.csv
+data/hastika_binary_validation.csv    data/hastika_multiclass_validation.csv
+data/hastika_binary_test.csv          data/hastika_multiclass_test.csv
 ```
-Run notebooks in number order. Each one is self-contained (no imports from
-other files), so any single notebook can be uploaded to Colab on its own
-along with the data/ folder.
 
-## Setup on Windows (Command Prompt)
-```cmd
-cd D:\Workspace\hastika_notebooks
-python -m venv venv
-venv\Scripts\activate.bat
+Notebooks read `../data` and write predictions to `../submissions`, so run them from `notebooks/`.
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-jupyter notebook
+cd notebooks && jupyter notebook
 ```
-Jupyter opens in your browser; go into notebooks/ and open 01 first.
-If you only want the CPU notebooks, you can skip the torch/transformers lines
-in requirements.txt.
 
-## Results already obtained (validation set, real data)
-| Task | Best baseline | Macro-F1 | Accuracy |
-|---|---|---|---|
-| A | Linear SVM, C=0.3 | 0.796 | 0.797 |
-| B | Logistic Regression, C=0.3 | 0.615 | 0.701 |
-Majority-class reference: A 0.338, B 0.100 macro-F1.
+Run the notebooks top to bottom. The model notebooks download `google/muril-base-cased` or
+`google/muril-large-cased` from the Hugging Face Hub.
 
-The weakest class is Violence in Task B (F1 about 0.24); the transformer
-notebooks use class-weighted loss to help with this.
+## Configuration of the reported runs
 
-## Submitting
-Each training notebook writes `submissions/task<A|B>_<model>/` containing
-`predictions.csv` and a ready zip with predictions.csv at its root. Upload
-the zip to the matching task page on CodaBench. Tasks A and B have separate
-leaderboards, so submit each zip to its own task.
+| Setting | Task A | Task B |
+|---|---|---|
+| Max sequence length | 128 | 128 |
+| Batch size | 64 | 64 |
+| Learning rate | 2e-5 | 5e-5 |
+| Epoch ceiling | 10 | 15 |
+| Weight decay / warm-up | 0.01 / 10 % linear | 0.01 / 10 % linear |
+| Label smoothing | 0.1 | 0.1 |
+| Early stopping | patience 3 on validation macro-F1 | same |
+| Seed | 42 | 42 |
+| Precision | fp16 when CUDA is available | same |
 
-## Transformer notebooks (04, 05) on Colab
-1. Zip this whole folder, open the notebook in Colab, set Runtime → GPU.
-2. Uncomment the install cell and one of the data-location options, then Run all.
+Class weights are inverse class frequency computed on the training set. The baseline selects the linear SVM
+(C = 0.3) for Task A and logistic regression (C = 0.7) for Task B.
+
+Hardware and libraries for the reported runs: one NVIDIA RTX A5500, Python 3.10, PyTorch 2.14.1 (CUDA 13.0),
+`transformers` 5.18.0. The scikit-learn version was not recorded.
+
+## Reproducibility notes
+
+- The notebooks call `set_seed(42)` and pass `seed=42` to `TrainingArguments`. They do **not** enable
+  deterministic algorithms, and training uses fp16, so repeated runs with the same seed can give different
+  scores, especially on Task B (see Appendix B of the paper). Expect run-to-run differences.
+- The five-seed repetition reported in the paper changes only the seed value (13, 21, 42, 87, 123); a
+  separate script for it is not included in this repository.
+- Checkpoints and the original per-epoch logs are not included.
+
+## Citation
+
+If you use the dataset, please cite:
+
+> Kavatagi, S., Rachh, R. HASTIKA: hate speech and target identification in Kannada-English code-mixed text.
+> *Language Resources and Evaluation*, 59, 2811–2856 (2025). https://doi.org/10.1007/s10579-025-09836-1
+
+Paper citation details will be added once the proceedings are published.
+
+## License
+
+No license has been chosen yet. Add a `LICENSE` file (for example MIT or Apache-2.0) before making the
+repository public if you want others to reuse the code.

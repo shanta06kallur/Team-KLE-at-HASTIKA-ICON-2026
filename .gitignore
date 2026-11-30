@@ -1,0 +1,8 @@
+# Shared-task data: obtain it from the HASTIKA organizers; do not commit it.
+data/*
+!data/.gitkeep
+submissions/*
+!submissions/.gitkeep
+runs/
+.ipynb_checkpoints/
+__pycache__/
