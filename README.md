@@ -85,5 +85,5 @@ Paper citation details will be added once the proceedings are published.
 
 ## License
 
-No license has been chosen yet. Add a `LICENSE` file (for example MIT or Apache-2.0) before making the
-repository public if you want others to reuse the code.
+The code is released under the MIT License (see `LICENSE`). The license does not cover the HASTIKA dataset, which is
+not included and remains subject to the organizers' and dataset authors' terms.
